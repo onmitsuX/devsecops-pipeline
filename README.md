@@ -25,7 +25,7 @@ The pipeline automatically scans source code during the CI/CD process and publis
 ## Setup Instructions
 
 1. **Create a New SonarQube Project**
-   - Go to [SonarQube](https://sonarqube.example.com) and create a new project.
+   - Go to [SonarQube] and create a new project.
    - Save the `projectKey`.
 
 2. **Update the `sonar-project.properties` File**
