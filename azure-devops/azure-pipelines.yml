@@ -1,0 +1,41 @@
+# Original SonarQube SAST pipeline for Azure DevOps, kept for teams on ADO.
+# The GitHub Actions workflow in .github/workflows/ is the maintained version.
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  # Variable group holding SONAR_TOKEN and SONAR_HOST_URL (mark the token as secret)
+  - group: SonarQubeVars
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.12'
+
+  - script: pip install -r app/requirements.txt
+    displayName: Install Python dependencies
+
+  - script: |
+      set -euo pipefail
+      SCANNER_VERSION=5.0.1.3006
+      wget -q "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-${SCANNER_VERSION}-linux.zip"
+      unzip -q "sonar-scanner-cli-${SCANNER_VERSION}-linux.zip"
+      export PATH="$PATH:$(pwd)/sonar-scanner-${SCANNER_VERSION}-linux/bin"
+      sonar-scanner \
+        -Dproject.settings=azure-devops/sonar-project.properties \
+        -Dsonar.host.url="$SONAR_HOST_URL" \
+        -Dsonar.token="$SONAR_TOKEN"
+    displayName: Run SonarQube scan
+    env:
+      SONAR_TOKEN: $(SONAR_TOKEN)
+      SONAR_HOST_URL: $(SONAR_HOST_URL)

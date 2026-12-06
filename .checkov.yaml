@@ -1,0 +1,11 @@
+# Repo-wide accepted risks. Every skip needs a reason here; exceptions that only
+# apply to one resource are documented inline next to that resource instead.
+framework:
+  - terraform
+  - dockerfile
+  - github_actions
+skip-check:
+  # Cross-region replication: build artifacts can be rebuilt, so the cost isn't justified
+  - CKV_AWS_144
+  # S3 event notifications: nothing consumes events from these buckets
+  - CKV2_AWS_62

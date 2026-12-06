@@ -1,0 +1,151 @@
+name: security-scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Each job reports every finding to the Security tab (SARIF) but only fails the
+# build on the high-severity ones. That keeps the gate meaningful without
+# blocking merges on noise.
+
+jobs:
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Semgrep
+        run: pipx install semgrep
+
+      - name: Report all findings
+        run: >
+          semgrep scan --metrics=off
+          --config p/owasp-top-ten --config p/python --config p/dockerfile
+          --sarif --output semgrep.sarif
+
+      - name: Upload to code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+      - name: Gate on ERROR severity
+        run: >
+          semgrep scan --metrics=off
+          --config p/owasp-top-ten --config p/python --config p/dockerfile
+          --severity ERROR --error
+
+  dependencies-and-misconfig:
+    name: SCA, secrets and misconfig (Trivy)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Report all findings
+        run: >
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:latest fs
+          --scanners vuln,secret,misconfig
+          --format sarif --output trivy-fs.sarif .
+
+      - name: Upload to code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+      - name: Gate on HIGH and CRITICAL
+        run: >
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:latest fs
+          --scanners vuln,secret,misconfig
+          --severity HIGH,CRITICAL --exit-code 1 .
+
+  iac:
+    name: IaC policy (Checkov)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Checkov
+        run: pipx install checkov
+
+      - name: Report all findings
+        run: >
+          checkov -d . --config-file .checkov.yaml
+          -o sarif --output-file-path checkov-results --soft-fail
+
+      - name: Upload to code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: checkov-results/results_sarif.sarif
+          category: checkov
+
+      - name: Gate on failed checks
+        run: checkov -d . --config-file .checkov.yaml --compact
+
+  terraform:
+    name: Terraform fmt and validate
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -diff
+      - run: terraform init -backend=false
+      - run: terraform validate
+
+  container-image:
+    name: Container image scan (Trivy)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t inventory-api:${{ github.sha }} app/
+
+      - name: Report all findings
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out"
+          aquasec/trivy:latest image --format sarif --output /out/trivy-image.sarif
+          inventory-api:${{ github.sha }}
+
+      - name: Upload to code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+
+      # Base image CVEs with no fix available can't be acted on yet, so only
+      # fixable CRITICALs fail the build. Dependabot keeps the base image current.
+      - name: Gate on fixable CRITICAL
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          aquasec/trivy:latest image --ignore-unfixed --severity CRITICAL --exit-code 1
+          inventory-api:${{ github.sha }}
