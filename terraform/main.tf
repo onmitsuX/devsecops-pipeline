@@ -58,11 +58,6 @@ resource "aws_kms_alias" "artifacts" {
 # Access log bucket
 # ---------------------------------------------------------------------------
 
-# Accepted findings for the log bucket (same reasons as the Checkov skips below):
-#   AVD-AWS-0132  server access log delivery only supports SSE-S3 on the target bucket
-#   AVD-AWS-0089  a log bucket can't log to itself
-#trivy:ignore:AVD-AWS-0132
-#trivy:ignore:AVD-AWS-0089
 resource "aws_s3_bucket" "access_logs" {
   # checkov:skip=CKV_AWS_145: S3 server access log delivery only supports SSE-S3 on the target bucket
   # checkov:skip=CKV_AWS_18: A log bucket can't log to itself
@@ -91,6 +86,9 @@ resource "aws_s3_bucket_versioning" "access_logs" {
   }
 }
 
+# Accepted: S3 server access log delivery only supports SSE-S3 on the target
+# bucket, so this bucket can't use the KMS key (same reason as CKV_AWS_145 above).
+#trivy:ignore:AWS-0132
 resource "aws_s3_bucket_server_side_encryption_configuration" "access_logs" {
   bucket = aws_s3_bucket.access_logs.id
   rule {

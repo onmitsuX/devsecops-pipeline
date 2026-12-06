@@ -26,7 +26,7 @@ Tuning is most of the work in AppSec scanning, so the rules for it are written d
 - **Unfixable base image CVEs don't block.** If Debian hasn't shipped a fix, failing the build doesn't make anyone safer. The image gate uses `--ignore-unfixed`, and Dependabot pulls in the patched base image once it exists.
 - **Accepted risks need a reason, in the repo.**
   - Repo-wide skips live in [`.checkov.yaml`](.checkov.yaml), one comment per skip. Right now that's cross-region replication and S3 event notifications, neither of which a build artifact bucket needs.
-  - Exceptions for a single resource sit inline next to that resource. For example, the access log bucket in [`terraform/main.tf`](terraform/main.tf) uses SSE-S3 instead of a KMS key because S3 log delivery doesn't support KMS on the target bucket, and it doesn't log to itself.
+  - Exceptions for a single resource sit inline next to that resource, for both Checkov and Trivy. For example, the access log bucket in [`terraform/main.tf`](terraform/main.tf) uses SSE-S3 instead of a KMS key because S3 log delivery doesn't support KMS on the target bucket, and it doesn't log to itself.
 
 ## What's in the sample code
 
