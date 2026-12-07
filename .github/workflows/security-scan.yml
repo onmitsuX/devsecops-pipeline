@@ -111,7 +111,7 @@ jobs:
         working-directory: terraform
     steps:
       - uses: actions/checkout@v5
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
       - run: terraform fmt -check -diff
       - run: terraform init -backend=false
       - run: terraform validate
