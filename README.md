@@ -2,7 +2,7 @@
 
 [![security-scan](https://github.com/onmitsuX/devsecops-pipeline/actions/workflows/security-scan.yml/badge.svg)](https://github.com/onmitsuX/devsecops-pipeline/actions/workflows/security-scan.yml)
 
-A security scanning pipeline in GitHub Actions that runs SAST, dependency, secret, IaC and container image scans on every push and pull request. It's built around one idea I learned running scanners at a credit union: if the pipeline fails on everything, engineers stop reading it. So every scanner reports all of its findings to the GitHub Security tab, but the build only fails on the ones worth stopping a merge for.
+A security scanning pipeline in GitHub Actions that runs SAST, dependency, secret, IaC and container image scans on every push and pull request. It's built around one idea I learned running scanners: if the pipeline fails on everything, engineers stop reading it. So every scanner reports all of its findings to the GitHub Security tab, but the build only fails on the ones worth stopping a merge for.
 
 The repo includes a small Flask API, a Dockerfile and some Terraform so the scanners have real code to check.
 
